@@ -1,0 +1,2830 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0806">
+<title>PERIPLUS / FI-008</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin="">
+<style>
+  /* ----------------------------------------------------------------
+     Two themes:
+       - dark  = amber phosphor on warm black (field instrument)
+       - light = sepia ink on cream paper (commonplace book / folio)
+     The semantic var names ("amber") are kept as labels for "the
+     primary tonal color" regardless of theme. In light mode they
+     evaluate to dark sepia inks.
+     ---------------------------------------------------------------- */
+  :root, [data-theme="dark"] {
+    --bg-deep: #0a0806;
+    --bg-panel: #14100a;
+    --bg-elev: #1c160e;
+    --bg-elev-2: #261c10;
+    --bg-overlay: rgba(20, 16, 10, 0.92);
+    --border-dim: #2a1d0c;
+    --border: #4a3414;
+    --border-bright: #6e4d1c;
+    --amber-deep: #5a3e10;
+    --amber-dim: #8a6020;
+    --amber: #ffb000;
+    --amber-bright: #ffcc44;
+    --amber-glow: rgba(255, 176, 0, 0.35);
+    --amber-glow-soft: rgba(255, 176, 0, 0.12);
+    --danger: #ff5a3c;
+    --ok: #80c060;
+    --shadow-strong: rgba(0, 0, 0, 0.8);
+    --shadow-med: rgba(0, 0, 0, 0.5);
+    --tile-filter: sepia(0.45) saturate(1.3) hue-rotate(-12deg) brightness(0.55) contrast(1.15);
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 0.65  0 0 0 0 0.1  0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  [data-theme="light"] {
+    --bg-deep: #f2e8d0;
+    --bg-panel: #ede2c4;
+    --bg-elev: #e5d7b2;
+    --bg-elev-2: #ddcca0;
+    --bg-overlay: rgba(242, 232, 208, 0.94);
+    --border-dim: #c8b384;
+    --border: #a08854;
+    --border-bright: #76592c;
+    --amber-deep: #d8c898;
+    --amber-dim: #7a5a24;
+    --amber: #3a2208;
+    --amber-bright: #1c1004;
+    --amber-glow: rgba(140, 80, 20, 0.18);
+    --amber-glow-soft: rgba(140, 80, 20, 0.06);
+    --danger: #9c2a10;
+    --ok: #486020;
+    --shadow-strong: rgba(80, 50, 20, 0.28);
+    --shadow-med: rgba(80, 50, 20, 0.18);
+    --tile-filter: sepia(0.35) saturate(0.85) hue-rotate(-8deg) brightness(0.96) contrast(0.95);
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.4  0 0 0 0 0.25  0 0 0 0 0.1  0 0 0 0.04 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  :root {
+    --mono: 'IBM Plex Mono', 'Berkeley Mono', 'JetBrains Mono', 'SF Mono', 'Menlo', 'Consolas', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg-deep);
+    color: var(--amber);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.5;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    min-height: 100dvh;
+    background-image: var(--grain);
+    background-attachment: fixed;
+    background-size: 160px 160px;
+  }
+
+  button, input, textarea, select {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    padding: 6px 10px;
+  }
+
+  button {
+    cursor: pointer;
+    background: var(--bg-elev);
+    color: var(--amber-bright);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 11px;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  button:hover:not(:disabled) {
+    background: var(--bg-elev-2);
+    border-color: var(--border-bright);
+    color: var(--amber);
+  }
+  button:active:not(:disabled) {
+    background: var(--amber-deep);
+    color: var(--amber-bright);
+  }
+  button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  button.primary {
+    background: var(--amber-deep);
+    border-color: var(--amber-dim);
+    color: var(--amber-bright);
+  }
+  button.primary:hover:not(:disabled) {
+    background: #6e4d18;
+    border-color: var(--amber);
+    box-shadow: 0 0 12px var(--amber-glow-soft);
+  }
+  button.danger { color: var(--danger); border-color: #6a2810; }
+  button.danger:hover:not(:disabled) { background: #2a0c06; }
+
+  input, textarea, select {
+    width: 100%;
+    background: var(--bg-deep);
+    color: var(--amber-bright);
+    caret-color: var(--amber-bright);
+  }
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--amber);
+    box-shadow: 0 0 0 1px var(--amber-glow);
+  }
+  textarea {
+    resize: vertical;
+    min-height: 84px;
+    font-family: var(--mono);
+  }
+  ::placeholder { color: var(--amber-deep); }
+  ::selection { background: var(--amber-deep); color: var(--amber-bright); }
+
+  /* ---------- Instrument bar (header) ---------- */
+
+  .instrument-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .instrument-bar::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--amber-dim), transparent);
+    opacity: 0.5;
+  }
+  .brand {
+    display: flex; align-items: baseline; gap: 8px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: var(--amber-bright);
+    text-shadow: 0 0 6px var(--amber-glow);
+  }
+  .brand .fi { color: var(--amber-dim); font-weight: 400; font-size: 11px; }
+  .brand .ver { color: var(--amber-dim); font-weight: 400; font-size: 11px; margin-left: auto; }
+  .pill-row { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; align-items: center; }
+  .theme-btn {
+    width: 26px; height: 24px;
+    padding: 0;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    color: var(--amber);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    margin-left: 2px;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .theme-btn:hover {
+    background: var(--bg-elev);
+    border-color: var(--border-bright);
+    color: var(--amber-bright);
+  }
+  .pill {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    color: var(--amber-dim);
+    background: var(--bg-deep);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber-deep); }
+  .pill.ok { color: var(--ok); border-color: #2a4a18; }
+  .pill.ok .dot { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  .pill.warn { color: var(--amber); border-color: var(--border-bright); }
+  .pill.warn .dot { background: var(--amber); box-shadow: 0 0 6px var(--amber-glow); animation: blink 1.4s ease-in-out infinite; }
+  .pill.err { color: var(--danger); border-color: #5a1810; }
+  .pill.err .dot { background: var(--danger); }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  /* ---------- View switcher (tabs) ---------- */
+
+  .view-switcher {
+    display: flex;
+    gap: 0;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tab {
+    flex: 0 0 auto;
+    padding: 10px 16px;
+    background: transparent;
+    border: none;
+    border-right: 1px solid var(--border-dim);
+    color: var(--amber-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 11px;
+    cursor: pointer;
+    position: relative;
+  }
+  .tab:hover { color: var(--amber); background: var(--bg-elev); }
+  .tab.active {
+    color: var(--amber-bright);
+    background: var(--bg-elev);
+    text-shadow: 0 0 6px var(--amber-glow);
+  }
+  .tab.active::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0; height: 2px;
+    background: var(--amber);
+    box-shadow: 0 0 8px var(--amber-glow);
+  }
+
+  /* ---------- Views ---------- */
+
+  main { overflow: hidden; position: relative; }
+  .view {
+    display: none;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .view.active { display: block; }
+  .view-inner { padding: 14px; max-width: 980px; margin: 0 auto; }
+
+  /* ---- Capture view ---- */
+
+  .view-capture .view-inner {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 760px) {
+    .view-capture .view-inner { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  }
+
+  .viewfinder {
+    position: relative;
+    background: #000;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .viewfinder video,
+  .viewfinder canvas,
+  .viewfinder .photo-preview {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .viewfinder .no-cam {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--amber-dim);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-align: center;
+    padding: 20px;
+    background:
+      repeating-linear-gradient(0deg,
+        var(--bg-deep) 0px,
+        var(--bg-deep) 2px,
+        var(--bg-panel) 2px,
+        var(--bg-panel) 3px);
+  }
+  .viewfinder.has-photo video { display: none; }
+  .hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--amber);
+    text-shadow: 0 0 4px var(--amber-glow), 0 0 1px #000;
+  }
+  .hud .corner {
+    position: absolute;
+    width: 14px; height: 14px;
+    border: 1px solid var(--amber);
+    opacity: 0.7;
+  }
+  .hud .tl { top: 8px; left: 8px; border-right: none; border-bottom: none; }
+  .hud .tr { top: 8px; right: 8px; border-left: none; border-bottom: none; }
+  .hud .bl { bottom: 8px; left: 8px; border-right: none; border-top: none; }
+  .hud .br { bottom: 8px; right: 8px; border-left: none; border-top: none; }
+  .hud .crosshair {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 28px; height: 28px;
+    transform: translate(-50%, -50%);
+    opacity: 0.5;
+  }
+  .hud .crosshair::before,
+  .hud .crosshair::after {
+    content: ""; position: absolute; background: var(--amber);
+  }
+  .hud .crosshair::before { left: 50%; top: 0; bottom: 0; width: 1px; transform: translateX(-50%); }
+  .hud .crosshair::after { top: 50%; left: 0; right: 0; height: 1px; transform: translateY(-50%); }
+  .hud .readout {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    background: rgba(0,0,0,0.55);
+    padding: 4px 10px;
+    border: 1px solid var(--amber-deep);
+    white-space: nowrap;
+  }
+  .hud .ts {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.55);
+    padding: 3px 8px;
+    border: 1px solid var(--amber-deep);
+  }
+
+  .capture-pad {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .field-label {
+    font-size: 10px;
+    color: var(--amber-dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+  }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .row.tight { gap: 4px; }
+  .row.compact button { padding: 4px 8px; }
+
+  .snap-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .snap-row button { flex: 1 1 auto; min-width: 0; }
+
+  .capture-submit {
+    display: flex; gap: 8px; margin-top: 4px;
+  }
+  .capture-submit .primary { flex: 1; padding: 12px; font-size: 12px; }
+
+  /* ---- Timeline view ---- */
+
+  .timeline-controls {
+    display: flex; gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .timeline-controls input { flex: 1; min-width: 160px; }
+
+  .entry {
+    border: 1px solid var(--border-dim);
+    background: var(--bg-panel);
+    margin-bottom: 10px;
+    padding: 12px;
+    position: relative;
+  }
+  .entry:hover { border-color: var(--border); }
+  .entry-head {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 10px;
+    color: var(--amber-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .entry-head .id { color: var(--amber-deep); }
+  .entry-head .geo { color: var(--ok); }
+  .entry-head .no-geo { color: var(--amber-deep); }
+  .entry-head .place-hint {
+    color: var(--amber-dim);
+    font-style: italic;
+    text-transform: none;
+    letter-spacing: 0.02em;
+  }
+  .entry-head .place-hint:empty { display: none; }
+  .entry-head .actions { margin-left: auto; display: flex; gap: 4px; }
+  .entry-head .actions button { padding: 3px 7px; font-size: 9px; }
+  .entry-title {
+    color: var(--amber-bright);
+    margin-bottom: 6px;
+    letter-spacing: 0.04em;
+    font-size: 14px;
+  }
+  .entry-body {
+    color: var(--amber-bright);
+    white-space: normal;
+    word-wrap: break-word;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .entry-body strong { color: var(--amber-bright); font-weight: 600; }
+  .entry-body em { color: var(--amber-bright); font-style: italic; }
+  .entry-body del { color: var(--amber-dim); text-decoration: line-through; }
+  .entry-body code {
+    background: var(--bg-deep);
+    border: 1px solid var(--border-dim);
+    padding: 0 4px;
+    color: var(--amber);
+    font-size: 11.5px;
+  }
+  .entry-body a {
+    color: var(--amber);
+    text-decoration: underline;
+    text-decoration-color: var(--amber-dim);
+  }
+  .entry-body a:hover { text-decoration-color: var(--amber); }
+  .entry-body blockquote {
+    border-left: 2px solid var(--amber-dim);
+    padding: 2px 0 2px 10px;
+    margin: 6px 0;
+    color: var(--amber);
+    font-style: italic;
+  }
+  .entry-body ul {
+    margin: 6px 0 6px 18px;
+    padding: 0;
+  }
+  .entry-body li {
+    list-style: square;
+    margin: 2px 0;
+    color: var(--amber-bright);
+  }
+  .entry-body li::marker { color: var(--amber-dim); }
+  .entry-body .tag {
+    color: var(--amber);
+    background: var(--amber-deep);
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-size: 11px;
+  }
+  .entry-body .backlink {
+    color: var(--amber-bright);
+    text-decoration: underline;
+    text-decoration-color: var(--amber-dim);
+    cursor: pointer;
+  }
+  .entry-body .backlink:hover { text-decoration-color: var(--amber); }
+  .entry-photo {
+    margin-top: 10px;
+    max-height: 280px;
+    max-width: 100%;
+    border: 1px solid var(--border-dim);
+    display: block;
+  }
+  .entry-empty {
+    text-align: center;
+    color: var(--amber-dim);
+    padding: 40px 20px;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  /* ---- Digest view ---- */
+
+  .digest-day {
+    margin-bottom: 28px;
+  }
+  .digest-day-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .digest-day-head::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, var(--amber-dim), transparent);
+    opacity: 0.6;
+  }
+  .digest-date {
+    font-size: 16px;
+    color: var(--amber-bright);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-shadow: 0 0 6px var(--amber-glow);
+  }
+  .digest-weekday {
+    font-size: 11px;
+    color: var(--amber-dim);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .digest-meta {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--amber-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .digest-entry {
+    padding: 8px 12px;
+    border-left: 2px solid var(--border);
+    margin-left: 6px;
+    margin-bottom: 8px;
+    background: var(--bg-panel);
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .digest-entry:hover {
+    border-left-color: var(--amber);
+    background: var(--bg-elev);
+  }
+  .digest-entry-head {
+    display: flex; gap: 10px;
+    font-size: 10px;
+    color: var(--amber-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .digest-entry-head .geo { color: var(--ok); }
+  .digest-entry-head .no-geo { color: var(--amber-deep); }
+  .digest-entry-title {
+    color: var(--amber-bright);
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .digest-entry-snip {
+    color: var(--amber);
+    font-size: 12px;
+    line-height: 1.45;
+    opacity: 0.85;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .digest-entry-tags {
+    margin-top: 4px;
+    font-size: 10px;
+    color: var(--amber-dim);
+  }
+
+
+
+  .view-map { padding: 0; }
+  .view-map .view-inner {
+    padding: 0;
+    max-width: none;
+    height: 100%;
+  }
+  #map {
+    width: 100%;
+    height: 100%;
+    background: var(--bg-deep);
+  }
+  /* Tint the map tiles per theme */
+  .leaflet-tile-pane {
+    filter: var(--tile-filter);
+  }
+  .leaflet-container {
+    background: var(--bg-deep);
+    font-family: var(--mono);
+  }
+  .leaflet-control-attribution {
+    background: var(--bg-overlay) !important;
+    color: var(--amber-dim) !important;
+    font-size: 9px !important;
+  }
+  .leaflet-control-attribution a { color: var(--amber) !important; }
+  .leaflet-bar a {
+    background: var(--bg-panel) !important;
+    color: var(--amber) !important;
+    border-color: var(--border) !important;
+  }
+  .leaflet-bar a:hover { background: var(--bg-elev) !important; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+    background: var(--bg-panel) !important;
+    color: var(--amber-bright) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 0 !important;
+    box-shadow: 0 4px 16px var(--shadow-strong) !important;
+  }
+  .leaflet-popup-content { margin: 10px 12px !important; font-family: var(--mono); font-size: 12px; }
+  .leaflet-popup-close-button { color: var(--amber-dim) !important; }
+
+  .cairn-marker {
+    background: transparent !important;
+    border: none !important;
+  }
+  .cairn-marker svg { display: block; filter: drop-shadow(0 0 4px var(--amber-glow)); }
+
+  /* ---- Index view ---- */
+
+  .index-section { margin-bottom: 24px; }
+  .index-section h3 {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--amber-dim);
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border-dim);
+    padding-bottom: 6px;
+  }
+  .tag-cloud {
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  .tag-chip {
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    background: var(--bg-panel);
+    color: var(--amber-bright);
+    cursor: pointer;
+    font-size: 11px;
+  }
+  .tag-chip .count {
+    color: var(--amber-dim);
+    margin-left: 6px;
+    font-size: 10px;
+  }
+  .tag-chip:hover { border-color: var(--amber); }
+  .backlink-list {
+    display: grid;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .backlink-row {
+    display: flex; justify-content: space-between; gap: 12px;
+    padding: 6px 8px;
+    border: 1px solid var(--border-dim);
+    background: var(--bg-panel);
+  }
+  .backlink-row .target { color: var(--amber-bright); }
+  .backlink-row .sources { color: var(--amber-dim); font-size: 10px; }
+
+  /* ---- Export view ---- */
+
+  .export-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  @media (min-width: 600px) {
+    .export-grid { grid-template-columns: 1fr 1fr; }
+  }
+  .export-card {
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+    padding: 14px;
+  }
+  .export-card h4 {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--amber-bright);
+    margin-bottom: 6px;
+  }
+  .export-card p {
+    color: var(--amber-dim);
+    font-size: 11px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .export-card button { width: 100%; }
+
+  .settings-block {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px dashed var(--border-dim);
+  }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-dim);
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-row > div:first-child { flex: 1; }
+  .setting-row button { min-width: 80px; }
+
+  .about-block {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px dashed var(--border-dim);
+    color: var(--amber-dim);
+    font-size: 11px;
+    line-height: 1.7;
+  }
+  .about-block strong { color: var(--amber); }
+  .about-block code {
+    background: var(--bg-panel);
+    padding: 1px 5px;
+    border: 1px solid var(--border-dim);
+    color: var(--amber-bright);
+  }
+  .danger-zone {
+    margin-top: 20px;
+    padding: 12px;
+    border: 1px dashed #6a2810;
+    background: #1a0a06;
+  }
+
+  /* ---------- Status bar (footer) ---------- */
+
+  .status-bar {
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    padding: 6px 14px;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    font-size: 10px;
+    color: var(--amber-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    flex-wrap: wrap;
+  }
+  .status-bar .sep { color: var(--border); }
+  .status-bar strong { color: var(--amber); font-weight: 400; }
+
+  /* ---------- Modal ---------- */
+
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-bright);
+    max-width: 520px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 0 32px var(--shadow-strong), 0 0 0 1px var(--amber-deep);
+  }
+  .modal-head {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--amber-bright);
+  }
+  .modal-body { padding: 14px; }
+  .modal-foot {
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+
+  /* ---------- Toast ---------- */
+
+  .toast-stack {
+    position: fixed;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2000;
+    display: flex; flex-direction: column; gap: 6px;
+    pointer-events: none;
+  }
+  .toast {
+    background: var(--bg-elev);
+    border: 1px solid var(--amber-dim);
+    padding: 8px 14px;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--amber-bright);
+    box-shadow: 0 4px 12px var(--shadow-med), 0 0 0 1px var(--amber-deep);
+    animation: toastIn 0.18s ease-out;
+  }
+  .toast.ok { border-color: var(--ok); color: var(--ok); }
+  .toast.err { border-color: var(--danger); color: var(--danger); }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg-deep); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-bright); }
+</style>
+</head>
+<body>
+
+<header class="instrument-bar">
+  <div class="brand">
+    <span>PERIPLUS</span>
+    <span class="fi">FI-008</span>
+  </div>
+  <div class="pill-row">
+    <span class="pill" id="pill-gps"><span class="dot"></span><span class="lbl">GPS OFF</span></span>
+    <span class="pill" id="pill-cam"><span class="dot"></span><span class="lbl">CAM OFF</span></span>
+    <span class="pill" id="pill-store"><span class="dot"></span><span class="lbl">STORE INIT</span></span>
+    <span class="pill" id="pill-count"><span class="dot"></span><span class="lbl">0 STONES</span></span>
+    <button class="theme-btn" id="btn-theme" title="Toggle theme">☾</button>
+  </div>
+</header>
+
+<nav class="view-switcher" id="view-switcher">
+  <button class="tab active" data-view="capture">Capture</button>
+  <button class="tab" data-view="timeline">Timeline</button>
+  <button class="tab" data-view="digest">Digest</button>
+  <button class="tab" data-view="map">Map</button>
+  <button class="tab" data-view="index">Index</button>
+  <button class="tab" data-view="export">Export</button>
+</nav>
+
+<main>
+
+  <!-- ============ CAPTURE ============ -->
+  <section class="view view-capture active" id="view-capture">
+    <div class="view-inner">
+
+      <div>
+        <div class="field-label">Viewfinder</div>
+        <div class="viewfinder" id="viewfinder">
+          <div class="no-cam" id="no-cam">CAMERA STANDBY<br><br>TAP "ENABLE CAM" TO BEGIN</div>
+          <video id="video" autoplay playsinline muted></video>
+          <img class="photo-preview" id="photo-preview" alt="" style="display:none">
+          <div class="hud">
+            <span class="corner tl"></span>
+            <span class="corner tr"></span>
+            <span class="corner bl"></span>
+            <span class="corner br"></span>
+            <div class="crosshair"></div>
+            <div class="ts" id="hud-ts">--:--:--</div>
+            <div class="readout" id="hud-readout">NO FIX</div>
+          </div>
+        </div>
+        <div class="snap-row" style="margin-top:8px">
+          <button id="btn-cam">ENABLE CAM</button>
+          <button id="btn-snap" disabled>SNAPSHOT</button>
+          <button id="btn-clear-photo" disabled>DISCARD</button>
+          <button id="btn-photo-file">ATTACH FILE</button>
+          <input type="file" id="file-photo" accept="image/*" style="display:none">
+        </div>
+        <div class="snap-row" style="margin-top:6px">
+          <button id="btn-gps">ENABLE GPS</button>
+          <button id="btn-gps-once">FIX NOW</button>
+        </div>
+      </div>
+
+      <div class="capture-pad">
+        <div class="field">
+          <div class="field-label">Title (optional)</div>
+          <input id="in-title" placeholder="e.g. Bench at Wills Creek">
+        </div>
+
+        <div class="field">
+          <div class="field-label">Body · use #tags and [[backlinks]]</div>
+          <textarea id="in-body" rows="8" placeholder="Quote, marginalia, observation, project note. #tag1 #tag2  Reference another stone with [[its-title]]."></textarea>
+        </div>
+
+        <div class="row tight">
+          <div class="field" style="flex:1">
+            <div class="field-label">Tags (comma)</div>
+            <input id="in-tags" placeholder="quote, walk, marcie-vance">
+          </div>
+        </div>
+
+        <div class="row tight">
+          <div class="field" style="flex:1">
+            <div class="field-label">Override coords (optional)</div>
+            <input id="in-coords" placeholder="lat, lng  (leave blank to use GPS fix)">
+          </div>
+        </div>
+
+        <div class="capture-submit">
+          <button class="primary" id="btn-drop">▲ DROP STONE</button>
+          <button id="btn-reset">RESET</button>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ TIMELINE ============ -->
+  <section class="view view-timeline" id="view-timeline">
+    <div class="view-inner">
+      <div class="timeline-controls">
+        <input id="filter-q" placeholder="Filter by text, #tag, or title">
+        <select id="filter-tag" style="max-width:200px">
+          <option value="">All tags</option>
+        </select>
+        <button id="btn-clear-filter">CLEAR</button>
+      </div>
+      <div id="timeline-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ DIGEST ============ -->
+  <section class="view view-digest" id="view-digest">
+    <div class="view-inner">
+      <div id="digest-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ MAP ============ -->
+  <section class="view view-map" id="view-map">
+    <div class="view-inner">
+      <div id="map"></div>
+    </div>
+  </section>
+
+  <!-- ============ INDEX ============ -->
+  <section class="view view-index" id="view-index">
+    <div class="view-inner">
+      <div class="index-section">
+        <h3>Tags</h3>
+        <div class="tag-cloud" id="tag-cloud"></div>
+      </div>
+      <div class="index-section">
+        <h3>Backlink Web</h3>
+        <div class="backlink-list" id="backlink-list"></div>
+      </div>
+      <div class="index-section">
+        <h3>Titled Stones</h3>
+        <div class="backlink-list" id="titled-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXPORT ============ -->
+  <section class="view view-export" id="view-export">
+    <div class="view-inner">
+      <div class="export-grid">
+        <div class="export-card">
+          <h4>JSON Corpus</h4>
+          <p>Complete self-describing PERIPLUS data, including all entries with photos inlined as base64. Round-trippable.</p>
+          <button id="ex-json">Export JSON</button>
+        </div>
+        <div class="export-card">
+          <h4>GPX Trail</h4>
+          <p>Standard GPX 1.1 of geotagged stones only. Drop into any mapping tool that reads GPX.</p>
+          <button id="ex-gpx">Export GPX</button>
+        </div>
+        <div class="export-card">
+          <h4>Markdown Bundle</h4>
+          <p>One Markdown file with all entries, frontmatter for coords and tags. Photos referenced (not inlined).</p>
+          <button id="ex-md">Export Markdown</button>
+        </div>
+        <div class="export-card">
+          <h4>Contact Sheet</h4>
+          <p>Printable HTML page with map, photo grid, and indexed notes. Save as PDF from browser print dialog.</p>
+          <button id="ex-sheet">Generate Sheet</button>
+        </div>
+        <div class="export-card">
+          <h4>Import JSON</h4>
+          <p>Load a previously exported corpus. Replaces current data; export first if you want to keep it.</p>
+          <button id="im-json">Import JSON</button>
+          <input type="file" id="file-import" accept="application/json,.json" style="display:none">
+        </div>
+        <div class="export-card">
+          <h4>Save to Disk</h4>
+          <p>Use the File System Access API (desktop browsers) to save the corpus to a file you can reopen later.</p>
+          <button id="ex-fsa">Save to File…</button>
+        </div>
+      </div>
+
+      <div class="settings-block">
+        <h3 style="font-size:11px; letter-spacing:0.18em; text-transform:uppercase; color:var(--amber-dim); margin-bottom:12px; border-bottom:1px solid var(--border-dim); padding-bottom:6px;">Settings</h3>
+        <div class="setting-row">
+          <div>
+            <div style="color:var(--amber-bright); font-size:12px;">Reverse geocoding</div>
+            <div style="color:var(--amber-dim); font-size:10px; margin-top:2px;">Look up "near &lt;place&gt;" hints for geotagged stones. Uses Nominatim (OpenStreetMap), one request per second, results cached on device.</div>
+          </div>
+          <button id="toggle-geocode">--</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div style="color:var(--amber-bright); font-size:12px;">Resolve all places now</div>
+            <div style="color:var(--amber-dim); font-size:10px; margin-top:2px;">Queue lookups for every uncached geotagged stone. Takes about one second per stone.</div>
+          </div>
+          <button id="btn-resolve-all">RUN</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div style="color:var(--amber-bright); font-size:12px;">Clear geocode cache</div>
+            <div style="color:var(--amber-dim); font-size:10px; margin-top:2px;">Forget all looked-up place names. They will re-resolve on demand.</div>
+          </div>
+          <button id="btn-clear-geocache">CLEAR</button>
+        </div>
+      </div>
+
+      <div class="about-block">
+        <p><strong>PERIPLUS</strong> is Field Instrument 008, a place-anchored commonplace book that combines the Folio card index with the Cairn waypoint logger. Each entry (stone) carries text, optional tags, optional <code>[[backlinks]]</code>, an optional photograph, and an optional GPS fix. Stones stack into views: chronological (timeline), daily (digest), spatial (map), topical (index).</p>
+        <p style="margin-top:10px">Body text supports light markdown: <code>**bold**</code>, <code>_italic_</code>, <code>~~strike~~</code>, <code>`code`</code>, <code>[link](url)</code>, <code>&gt;</code> blockquotes, and <code>-</code> lists. Tags are <code>#tag</code> (no space), backlinks are <code>[[target]]</code>.</p>
+        <p style="margin-top:10px">Storage is browser-local via the Origin Private File System (OPFS). Camera and GPS are requested per-session. Reverse geocoding is the only outbound network call beyond map tiles and is opt-out. Export early, export often.</p>
+        <p style="margin-top:10px">A periplus, in its older sense, was a coastal pilot book: distances, harbors, hazards, observations, all annotated along a route. The instrument is in that lineage.</p>
+
+        <div class="danger-zone">
+          <p style="color:var(--danger)"><strong>DESTRUCTIVE ZONE</strong></p>
+          <p style="margin-top:4px">Wipe all stones, all photos, all state. Cannot be undone. Export first.</p>
+          <button class="danger" id="btn-wipe" style="margin-top:8px">WIPE CORPUS</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="status-bar" id="status-bar">
+  <span><strong id="sb-coords">--.----- , ---.-----</strong></span>
+  <span class="sep">|</span>
+  <span>Acc <strong id="sb-acc">--</strong>m</span>
+  <span class="sep">|</span>
+  <span>Local <strong id="sb-clock">--:--:--</strong></span>
+  <span class="sep">|</span>
+  <span><strong id="sb-count">0</strong> stones</span>
+  <span class="sep">|</span>
+  <span>v<strong id="sb-ver">0.1.0</strong></span>
+</footer>
+
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="modal-title">CONFIRM</span>
+      <button id="modal-x" style="padding:2px 8px">×</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-foot" id="modal-foot"></div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toast-stack"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""></script>
+<script>
+/* =========================================================================
+   PERIPLUS / FI-008
+   Field Instrument: place-anchored commonplace book
+   Single-file, browser-local, no backend.
+   ========================================================================= */
+
+const PERIPLUS = {
+  series: "Field Instrument",
+  number: "008",
+  name: "PERIPLUS",
+  version: "0.2.0",
+  schema: "https://greenshoegarage.local/periplus/v1"
+};
+
+/* ----------------------- State ----------------------- */
+
+const state = {
+  entries: [],          // array of entry objects (no photo blobs, just refs)
+  photos: new Map(),    // photoId -> { blob, dataUrl } cached in memory
+  gps: null,            // {lat, lng, accuracy, ts} latest fix
+  gpsWatch: null,       // watchPosition id
+  cam: { stream: null, on: false },
+  pendingPhotoBlob: null,
+  pendingPhotoUrl: null,
+  filter: { q: "", tag: "" },
+  map: null,
+  mapMarkers: [],
+};
+
+/* ----------------------- Util ----------------------- */
+
+const $ = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+function uid() {
+  // short, sortable-ish id
+  const t = Date.now().toString(36);
+  const r = Math.random().toString(36).slice(2, 8);
+  return `${t}-${r}`;
+}
+
+function isoNow() { return new Date().toISOString(); }
+
+function fmtTs(iso) {
+  if (!iso) return "--";
+  const d = new Date(iso);
+  return d.toLocaleString(undefined, {
+    year: "2-digit", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hour12: false
+  });
+}
+
+function fmtCoord(n, places=5) {
+  if (n == null || isNaN(n)) return "--";
+  return Number(n).toFixed(places);
+}
+
+function escapeHtml(s) {
+  return (s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function slugify(s) {
+  return (s || "").toLowerCase().trim()
+    .replace(/[^\w\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .slice(0, 80) || "untitled";
+}
+
+function toast(msg, kind="") {
+  const el = document.createElement("div");
+  el.className = "toast" + (kind ? " " + kind : "");
+  el.textContent = msg;
+  $("#toast-stack").appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transform = "translateY(8px)"; }, 2400);
+  setTimeout(() => el.remove(), 2700);
+}
+
+function setPill(id, text, kind) {
+  const el = $(id);
+  if (!el) return;
+  el.className = "pill " + (kind || "");
+  el.querySelector(".lbl").textContent = text;
+}
+
+/* ----------------------- OPFS Storage Layer ----------------------- */
+
+const Store = {
+  root: null,
+  async init() {
+    try {
+      this.root = await navigator.storage.getDirectory();
+      await this.load();
+      setPill("#pill-store", "STORE OK", "ok");
+      return true;
+    } catch (e) {
+      setPill("#pill-store", "STORE ERR", "err");
+      console.warn("OPFS unavailable, falling back to memory only", e);
+      this.root = null;
+      return false;
+    }
+  },
+  async load() {
+    if (!this.root) return;
+    try {
+      const fh = await this.root.getFileHandle("corpus.json", { create: false });
+      const f = await fh.getFile();
+      const txt = await f.text();
+      const data = JSON.parse(txt);
+      if (Array.isArray(data.entries)) {
+        state.entries = data.entries;
+      }
+    } catch (e) {
+      // first run, no file yet
+      state.entries = [];
+    }
+    // Photos directory
+    try {
+      await this.root.getDirectoryHandle("photos", { create: true });
+    } catch (e) { /* ignore */ }
+  },
+  async save() {
+    if (!this.root) return;
+    const data = {
+      "$instrument": PERIPLUS.name,
+      "$series": PERIPLUS.series,
+      "$number": PERIPLUS.number,
+      "$version": PERIPLUS.version,
+      "$schema": PERIPLUS.schema,
+      "$saved": isoNow(),
+      "$count": state.entries.length,
+      entries: state.entries
+    };
+    const fh = await this.root.getFileHandle("corpus.json", { create: true });
+    const w = await fh.createWritable();
+    await w.write(JSON.stringify(data, null, 2));
+    await w.close();
+  },
+  async savePhoto(photoId, blob) {
+    if (!this.root) return null;
+    try {
+      const dir = await this.root.getDirectoryHandle("photos", { create: true });
+      const fh = await dir.getFileHandle(photoId + ".jpg", { create: true });
+      const w = await fh.createWritable();
+      await w.write(blob);
+      await w.close();
+      return photoId;
+    } catch (e) {
+      console.warn("Photo save failed", e);
+      return null;
+    }
+  },
+  async loadPhoto(photoId) {
+    if (!this.root || !photoId) return null;
+    if (state.photos.has(photoId)) return state.photos.get(photoId);
+    try {
+      const dir = await this.root.getDirectoryHandle("photos", { create: false });
+      const fh = await dir.getFileHandle(photoId + ".jpg", { create: false });
+      const f = await fh.getFile();
+      const url = URL.createObjectURL(f);
+      const rec = { blob: f, dataUrl: url };
+      state.photos.set(photoId, rec);
+      return rec;
+    } catch (e) {
+      return null;
+    }
+  },
+  async deletePhoto(photoId) {
+    if (!this.root || !photoId) return;
+    try {
+      const dir = await this.root.getDirectoryHandle("photos", { create: false });
+      await dir.removeEntry(photoId + ".jpg");
+    } catch (e) { /* ignore */ }
+    if (state.photos.has(photoId)) {
+      const rec = state.photos.get(photoId);
+      if (rec.dataUrl) URL.revokeObjectURL(rec.dataUrl);
+      state.photos.delete(photoId);
+    }
+  },
+  async wipe() {
+    if (!this.root) return;
+    try {
+      await this.root.removeEntry("corpus.json");
+    } catch (e) {}
+    try {
+      await this.root.removeEntry("photos", { recursive: true });
+    } catch (e) {}
+    for (const [id, rec] of state.photos) {
+      if (rec.dataUrl) URL.revokeObjectURL(rec.dataUrl);
+    }
+    state.photos.clear();
+    state.entries = [];
+  }
+};
+
+/* ----------------------- Geolocation ----------------------- */
+
+const Geo = {
+  start() {
+    if (!("geolocation" in navigator)) {
+      setPill("#pill-gps", "GPS N/A", "err");
+      toast("Geolocation not supported", "err");
+      return;
+    }
+    setPill("#pill-gps", "GPS WAIT", "warn");
+    state.gpsWatch = navigator.geolocation.watchPosition(
+      (pos) => {
+        state.gps = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          ts: isoNow()
+        };
+        setPill("#pill-gps", `GPS ${Math.round(pos.coords.accuracy)}M`, "ok");
+        UI.updateStatusBar();
+      },
+      (err) => {
+        setPill("#pill-gps", "GPS ERR", "err");
+        toast("GPS: " + err.message, "err");
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }
+    );
+  },
+  stop() {
+    if (state.gpsWatch != null) {
+      navigator.geolocation.clearWatch(state.gpsWatch);
+      state.gpsWatch = null;
+    }
+    setPill("#pill-gps", "GPS OFF");
+  },
+  once() {
+    if (!("geolocation" in navigator)) {
+      toast("Geolocation not supported", "err");
+      return;
+    }
+    setPill("#pill-gps", "GPS WAIT", "warn");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        state.gps = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          ts: isoNow()
+        };
+        setPill("#pill-gps", `GPS ${Math.round(pos.coords.accuracy)}M`, "ok");
+        UI.updateStatusBar();
+        toast("Fix acquired", "ok");
+      },
+      (err) => {
+        setPill("#pill-gps", "GPS ERR", "err");
+        toast("GPS: " + err.message, "err");
+      },
+      { enableHighAccuracy: true, timeout: 20000 }
+    );
+  }
+};
+
+/* ----------------------- Camera ----------------------- */
+
+const Cam = {
+  async toggle() {
+    if (state.cam.on) {
+      this.stop();
+    } else {
+      await this.start();
+    }
+  },
+  async start() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false
+      });
+      $("#video").srcObject = stream;
+      state.cam.stream = stream;
+      state.cam.on = true;
+      $("#no-cam").style.display = "none";
+      $("#btn-cam").textContent = "DISABLE CAM";
+      $("#btn-snap").disabled = false;
+      setPill("#pill-cam", "CAM LIVE", "ok");
+    } catch (e) {
+      setPill("#pill-cam", "CAM DENY", "err");
+      toast("Camera: " + e.message, "err");
+    }
+  },
+  stop() {
+    if (state.cam.stream) {
+      state.cam.stream.getTracks().forEach(t => t.stop());
+    }
+    state.cam.stream = null;
+    state.cam.on = false;
+    $("#video").srcObject = null;
+    $("#no-cam").style.display = "grid";
+    $("#btn-cam").textContent = "ENABLE CAM";
+    $("#btn-snap").disabled = true;
+    setPill("#pill-cam", "CAM OFF");
+  },
+  snap() {
+    const video = $("#video");
+    if (!video.videoWidth) {
+      toast("No video frame yet", "err");
+      return;
+    }
+    const w = video.videoWidth, h = video.videoHeight;
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0, w, h);
+    canvas.toBlob((blob) => {
+      if (!blob) { toast("Snapshot failed", "err"); return; }
+      this.setPendingPhoto(blob);
+    }, "image/jpeg", 0.85);
+  },
+  setPendingPhoto(blob) {
+    if (state.pendingPhotoUrl) URL.revokeObjectURL(state.pendingPhotoUrl);
+    state.pendingPhotoBlob = blob;
+    state.pendingPhotoUrl = URL.createObjectURL(blob);
+    const img = $("#photo-preview");
+    img.src = state.pendingPhotoUrl;
+    img.style.display = "block";
+    $("#viewfinder").classList.add("has-photo");
+    $("#btn-clear-photo").disabled = false;
+    toast("Frame captured", "ok");
+  },
+  clearPending() {
+    if (state.pendingPhotoUrl) URL.revokeObjectURL(state.pendingPhotoUrl);
+    state.pendingPhotoBlob = null;
+    state.pendingPhotoUrl = null;
+    const img = $("#photo-preview");
+    img.src = ""; img.style.display = "none";
+    $("#viewfinder").classList.remove("has-photo");
+    $("#btn-clear-photo").disabled = true;
+  }
+};
+
+/* ----------------------- Reverse Geocoding (Nominatim) -----------------------
+   Uses the public Nominatim service at openstreetmap.org. Polite policy:
+   one request per second max, results cached aggressively. Opt-out via the
+   Settings card in the Export tab. Cache key is coords rounded to ~10m.
+   This is the only network dependency in the app beyond the OSM tile layer.
+*/
+
+const Geocode = {
+  cache: new Map(),
+  queue: [],
+  processing: false,
+
+  isEnabled() {
+    return localStorage.getItem("periplus.geocode") !== "0";
+  },
+  setEnabled(on) {
+    localStorage.setItem("periplus.geocode", on ? "1" : "0");
+  },
+
+  async loadCache() {
+    if (!Store.root) return;
+    try {
+      const fh = await Store.root.getFileHandle("geocache.json", { create: false });
+      const f = await fh.getFile();
+      const data = JSON.parse(await f.text());
+      this.cache = new Map(Object.entries(data));
+    } catch (e) {
+      this.cache = new Map();
+    }
+  },
+  async saveCache() {
+    if (!Store.root) return;
+    try {
+      const obj = Object.fromEntries(this.cache);
+      const fh = await Store.root.getFileHandle("geocache.json", { create: true });
+      const w = await fh.createWritable();
+      await w.write(JSON.stringify(obj));
+      await w.close();
+    } catch (e) { /* ignore */ }
+  },
+
+  key(lat, lng) {
+    return `${(+lat).toFixed(4)},${(+lng).toFixed(4)}`;
+  },
+
+  cached(lat, lng) {
+    const v = this.cache.get(this.key(lat, lng));
+    return v || null;
+  },
+
+  resolve(lat, lng) {
+    const k = this.key(lat, lng);
+    if (this.cache.has(k)) return Promise.resolve(this.cache.get(k));
+    if (!this.isEnabled()) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      this.queue.push({ lat, lng, k, resolve });
+      this.process();
+    });
+  },
+
+  async process() {
+    if (this.processing) return;
+    this.processing = true;
+    while (this.queue.length) {
+      const { lat, lng, k, resolve } = this.queue.shift();
+      // Re-check cache in case it filled while waiting
+      if (this.cache.has(k)) { resolve(this.cache.get(k)); continue; }
+      if (!this.isEnabled()) { resolve(null); continue; }
+      let name = null;
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=jsonv2&zoom=14&addressdetails=1`;
+        const r = await fetch(url, { headers: { "Accept": "application/json" } });
+        if (r.ok) {
+          const j = await r.json();
+          name = friendlyPlace(j);
+        }
+      } catch (e) { /* offline or blocked */ }
+      this.cache.set(k, name || "");
+      await this.saveCache();
+      resolve(name || null);
+      await new Promise(r => setTimeout(r, 1100)); // honour 1 req/sec
+    }
+    this.processing = false;
+  },
+
+  async resolveAll() {
+    let count = 0;
+    for (const e of state.entries) {
+      if (!e.location) continue;
+      const k = this.key(e.location.lat, e.location.lng);
+      if (this.cache.has(k) && this.cache.get(k)) continue;
+      const name = await this.resolve(e.location.lat, e.location.lng);
+      if (name) count++;
+    }
+    return count;
+  },
+
+  clearCache() {
+    this.cache = new Map();
+    return this.saveCache();
+  }
+};
+
+function friendlyPlace(j) {
+  if (!j) return null;
+  const a = j.address || {};
+  const parts = [];
+  const primary = a.suburb || a.neighbourhood || a.village || a.hamlet || a.town || a.city || a.locality || a.county;
+  if (primary) parts.push(primary);
+  const region = a.state || a.region || a.country;
+  if (region && primary && region !== primary) parts.push(region);
+  if (parts.length) return parts.join(", ");
+  // fallback: name field or first two display_name parts
+  if (j.name) return j.name;
+  if (j.display_name) return j.display_name.split(",").slice(0, 2).map(s => s.trim()).join(", ");
+  return null;
+}
+
+
+
+function extractTagsFromBody(body) {
+  const found = new Set();
+  const re = /(?:^|\s)#([\w-]+)/g;
+  let m;
+  while ((m = re.exec(body || "")) !== null) found.add(m[1].toLowerCase());
+  return Array.from(found);
+}
+
+function extractBacklinksFromBody(body) {
+  const found = new Set();
+  const re = /\[\[([^\]]+)\]\]/g;
+  let m;
+  while ((m = re.exec(body || "")) !== null) {
+    found.add(m[1].trim());
+  }
+  return Array.from(found);
+}
+
+function parseTagsInput(s) {
+  return (s || "")
+    .split(",")
+    .map(t => t.trim().toLowerCase().replace(/^#/, ""))
+    .filter(Boolean);
+}
+
+function parseCoordsInput(s) {
+  if (!s) return null;
+  const m = s.trim().match(/^(-?\d+(\.\d+)?)\s*[, ]\s*(-?\d+(\.\d+)?)$/);
+  if (!m) return null;
+  const lat = parseFloat(m[1]), lng = parseFloat(m[3]);
+  if (isNaN(lat) || isNaN(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { lat, lng, accuracy: 0, ts: isoNow() };
+}
+
+/* Lightweight markdown renderer.
+   Supports: **bold**, _italic_, ~~strike~~, `code`, [text](url),
+   > blockquote, - lists, plus tags (#tag) and backlinks ([[target]]).
+   Headers and code blocks intentionally omitted: a commonplace entry is
+   not a document. Use the title field for emphasis.
+*/
+function markdownRender(input) {
+  if (!input) return "";
+
+  // 1. Extract code spans before escaping so their contents survive
+  const codeStash = [];
+  let text = input.replace(/`([^`\n]+)`/g, (_, code) => {
+    const i = codeStash.length;
+    codeStash.push(code);
+    return `\u0000CODE${i}\u0000`;
+  });
+
+  // 2. Escape HTML
+  text = escapeHtml(text);
+
+  // 3. Backlinks [[target]]
+  text = text.replace(/\[\[([^\]\n]+)\]\]/g, (_, target) => {
+    const t = target.trim();
+    return `<span class="backlink" data-bl="${escapeAttr(t)}">[[${escapeHtml(t)}]]</span>`;
+  });
+
+  // 4. Inline links [text](url) -- standard markdown, after backlinks
+  text = text.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_, t, url) => {
+    const safeUrl = /^(https?:|mailto:)/i.test(url) ? url : "#";
+    return `<a href="${escapeAttr(safeUrl)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+  });
+
+  // 5. Tags #tag (require non-space after #, and start-of-string or whitespace before)
+  text = text.replace(/(^|\s)#([\w-]+)/g, (_, pre, tag) =>
+    `${pre}<span class="tag">#${tag}</span>`);
+
+  // 6. Bold (before italic so ** wins over *)
+  text = text.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+
+  // 7. Italic with underscores (safer, won't catch leftover asterisks)
+  text = text.replace(/(^|[^\w])_([^_\n]+?)_(?=[^\w]|$)/g, '$1<em>$2</em>');
+
+  // 8. Italic with single asterisks (after bold)
+  text = text.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>');
+
+  // 9. Strikethrough
+  text = text.replace(/~~([^~\n]+?)~~/g, '<del>$1</del>');
+
+  // 10. Block-level processing line by line
+  const lines = text.split('\n');
+  const out = [];
+  let inBq = false;
+  let inList = false;
+  const closeBlocks = () => {
+    if (inBq) { out.push('</blockquote>'); inBq = false; }
+    if (inList) { out.push('</ul>'); inList = false; }
+  };
+  for (let raw of lines) {
+    const bqMatch = raw.match(/^&gt;\s?(.*)$/);
+    const liMatch = raw.match(/^[-*]\s+(.+)$/);
+    if (bqMatch) {
+      if (inList) { out.push('</ul>'); inList = false; }
+      if (!inBq) { out.push('<blockquote>'); inBq = true; }
+      out.push(bqMatch[1] || '');
+      out.push('<br>');
+    } else if (liMatch) {
+      if (inBq) { out.push('</blockquote>'); inBq = false; }
+      if (!inList) { out.push('<ul>'); inList = true; }
+      out.push(`<li>${liMatch[1]}</li>`);
+    } else if (raw.trim() === '') {
+      closeBlocks();
+      out.push('<br>');
+    } else {
+      closeBlocks();
+      out.push(raw);
+      out.push('<br>');
+    }
+  }
+  closeBlocks();
+
+  // 11. Join and clean up dangling <br>s
+  let result = out.join('');
+  // Trim trailing <br>
+  result = result.replace(/(<br>)+$/g, '');
+  // Strip <br> immediately before/after block elements
+  result = result.replace(/(<br>)+\s*(<(?:blockquote|ul|li)>)/g, '$2');
+  result = result.replace(/(<\/(?:blockquote|ul|li)>)\s*(<br>)+/g, '$1');
+
+  // 12. Restore code spans
+  result = result.replace(/\u0000CODE(\d+)\u0000/g, (_, i) =>
+    `<code>${escapeHtml(codeStash[+i])}</code>`);
+
+  return result;
+}
+
+function escapeAttr(s) {
+  return (s || "").replace(/["'<>&]/g, c => ({
+    '"': "&quot;", "'": "&#39;", "<": "&lt;", ">": "&gt;", "&": "&amp;"
+  }[c]));
+}
+
+// Plain-text snippet for digest cards (strip markdown, no HTML)
+function bodySnippet(body, max=180) {
+  if (!body) return "";
+  const stripped = body
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[\[([^\]]+)\]\]/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/[*_~]([^*_~\n]+)[*_~]/g, "$1")
+    .replace(/^[>\-*]\s*/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return stripped.length > max ? stripped.slice(0, max) + "…" : stripped;
+}
+
+function renderBodyHtml(body /*, entries */) {
+  return markdownRender(body);
+}
+
+/* ----------------------- Entry actions ----------------------- */
+
+async function dropStone() {
+  const title = $("#in-title").value.trim();
+  const body = $("#in-body").value;
+  const tagsInput = parseTagsInput($("#in-tags").value);
+  const bodyTags = extractTagsFromBody(body);
+  const tags = Array.from(new Set([...tagsInput, ...bodyTags]));
+  const backlinks = extractBacklinksFromBody(body);
+
+  if (!body.trim() && !title && !state.pendingPhotoBlob) {
+    toast("Stone is empty", "err");
+    return;
+  }
+
+  // location: override input wins, else current GPS fix
+  let location = parseCoordsInput($("#in-coords").value);
+  if (!location && state.gps) {
+    location = { lat: state.gps.lat, lng: state.gps.lng, accuracy: state.gps.accuracy, ts: state.gps.ts };
+  }
+
+  const id = uid();
+  let photoId = null;
+  if (state.pendingPhotoBlob) {
+    photoId = id;
+    await Store.savePhoto(photoId, state.pendingPhotoBlob);
+    // cache the dataUrl in memory too
+    const url = URL.createObjectURL(state.pendingPhotoBlob);
+    state.photos.set(photoId, { blob: state.pendingPhotoBlob, dataUrl: url });
+  }
+
+  const entry = {
+    id,
+    timestamp: isoNow(),
+    title: title || null,
+    slug: title ? slugify(title) : null,
+    body,
+    tags,
+    backlinks,
+    photo_id: photoId,
+    location: location || null
+  };
+
+  state.entries.unshift(entry);
+  await Store.save();
+
+  // reset form
+  $("#in-title").value = "";
+  $("#in-body").value = "";
+  $("#in-tags").value = "";
+  $("#in-coords").value = "";
+  Cam.clearPending();
+
+  toast("Stone dropped", "ok");
+  UI.updateAll();
+}
+
+async function deleteEntry(id) {
+  const idx = state.entries.findIndex(e => e.id === id);
+  if (idx < 0) return;
+  const e = state.entries[idx];
+  if (e.photo_id) await Store.deletePhoto(e.photo_id);
+  state.entries.splice(idx, 1);
+  await Store.save();
+  UI.updateAll();
+  toast("Stone removed");
+}
+
+async function editEntry(id) {
+  const entry = state.entries.find(e => e.id === id);
+  if (!entry) return;
+
+  // Build form HTML
+  const coordsStr = entry.location
+    ? `${entry.location.lat}, ${entry.location.lng}`
+    : "";
+  const tagsStr = (entry.tags || []).join(", ");
+  const hasPhoto = !!entry.photo_id;
+
+  $("#modal-title").textContent = `EDIT · #${entry.id.slice(0, 8)}`;
+  $("#modal-body").innerHTML = `
+    <div class="field" style="margin-bottom:10px">
+      <div class="field-label">Title</div>
+      <input id="edit-title" placeholder="(optional)">
+    </div>
+    <div class="field" style="margin-bottom:10px">
+      <div class="field-label">Body</div>
+      <textarea id="edit-body" rows="9"></textarea>
+    </div>
+    <div class="field" style="margin-bottom:10px">
+      <div class="field-label">Tags (comma)</div>
+      <input id="edit-tags" placeholder="quote, walk">
+    </div>
+    <div class="field" style="margin-bottom:10px">
+      <div class="field-label">Coords (lat, lng) · leave blank to remove fix</div>
+      <input id="edit-coords">
+    </div>
+    <div class="field" style="margin-bottom:6px">
+      <div class="field-label">Photo</div>
+      <div id="edit-photo-row" style="display:flex; gap:8px; align-items:center;">
+        <div id="edit-photo-status" style="flex:1; color:var(--amber-dim); font-size:11px;">
+          ${hasPhoto ? "Attached" : "None"}
+        </div>
+        ${hasPhoto ? `<button id="edit-photo-remove" class="danger">REMOVE</button>` : ""}
+        <button id="edit-photo-attach">${hasPhoto ? "REPLACE" : "ATTACH"}</button>
+        <input type="file" id="edit-photo-file" accept="image/*" style="display:none">
+      </div>
+      <img id="edit-photo-preview" style="display:none; max-height:160px; margin-top:8px; border:1px solid var(--border-dim);">
+    </div>
+  `;
+  $("#modal-foot").innerHTML = `
+    <button id="edit-cancel">CANCEL</button>
+    <button class="primary" id="edit-save">SAVE STONE</button>
+  `;
+
+  // Populate
+  $("#edit-title").value = entry.title || "";
+  $("#edit-body").value = entry.body || "";
+  $("#edit-tags").value = tagsStr;
+  $("#edit-coords").value = coordsStr;
+
+  if (hasPhoto) {
+    Store.loadPhoto(entry.photo_id).then(rec => {
+      if (rec) {
+        const img = $("#edit-photo-preview");
+        img.src = rec.dataUrl;
+        img.style.display = "block";
+      }
+    });
+  }
+
+  $("#modal").classList.add("open");
+
+  // Photo handling local to this edit
+  const editPhotoState = {
+    action: "keep",      // "keep" | "remove" | "replace"
+    blob: null,
+    url: null
+  };
+
+  const cleanup = () => {
+    if (editPhotoState.url) URL.revokeObjectURL(editPhotoState.url);
+    $("#modal").classList.remove("open");
+  };
+
+  if ($("#edit-photo-remove")) {
+    $("#edit-photo-remove").onclick = () => {
+      editPhotoState.action = "remove";
+      $("#edit-photo-status").textContent = "Will be removed on save";
+      $("#edit-photo-preview").style.display = "none";
+      $("#edit-photo-remove").disabled = true;
+    };
+  }
+  $("#edit-photo-attach").onclick = () => $("#edit-photo-file").click();
+  $("#edit-photo-file").onchange = (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    editPhotoState.action = "replace";
+    editPhotoState.blob = f;
+    if (editPhotoState.url) URL.revokeObjectURL(editPhotoState.url);
+    editPhotoState.url = URL.createObjectURL(f);
+    const img = $("#edit-photo-preview");
+    img.src = editPhotoState.url;
+    img.style.display = "block";
+    $("#edit-photo-status").textContent = "New photo selected";
+    if ($("#edit-photo-remove")) $("#edit-photo-remove").disabled = false;
+    ev.target.value = "";
+  };
+
+  $("#edit-cancel").onclick = cleanup;
+  $("#modal-x").onclick = cleanup;
+  $("#edit-save").onclick = async () => {
+    const newTitle = $("#edit-title").value.trim();
+    const newBody = $("#edit-body").value;
+    const tagsInput = parseTagsInput($("#edit-tags").value);
+    const bodyTags = extractTagsFromBody(newBody);
+    const newTags = Array.from(new Set([...tagsInput, ...bodyTags]));
+    const newBacklinks = extractBacklinksFromBody(newBody);
+    const coordsStrNew = $("#edit-coords").value.trim();
+    let newLocation = entry.location || null;
+    if (coordsStrNew === "") {
+      newLocation = null;
+    } else {
+      const parsed = parseCoordsInput(coordsStrNew);
+      if (!parsed) {
+        toast("Bad coords format", "err");
+        return;
+      }
+      newLocation = parsed;
+    }
+
+    // Photo
+    let newPhotoId = entry.photo_id || null;
+    if (editPhotoState.action === "remove") {
+      if (entry.photo_id) await Store.deletePhoto(entry.photo_id);
+      newPhotoId = null;
+    } else if (editPhotoState.action === "replace" && editPhotoState.blob) {
+      // replace by overwriting with same id (or new id if none)
+      const pid = entry.photo_id || entry.id;
+      // clear in-memory cache so it reloads
+      if (state.photos.has(pid)) {
+        const rec = state.photos.get(pid);
+        if (rec.dataUrl) URL.revokeObjectURL(rec.dataUrl);
+        state.photos.delete(pid);
+      }
+      await Store.savePhoto(pid, editPhotoState.blob);
+      newPhotoId = pid;
+    }
+
+    // Apply
+    entry.title = newTitle || null;
+    entry.slug = newTitle ? slugify(newTitle) : null;
+    entry.body = newBody;
+    entry.tags = newTags;
+    entry.backlinks = newBacklinks;
+    entry.location = newLocation;
+    entry.photo_id = newPhotoId;
+    entry.updated_at = isoNow();
+
+    await Store.save();
+    cleanup();
+    UI.updateAll();
+    toast("Stone updated", "ok");
+  };
+}
+
+
+/* ----------------------- Renderers ----------------------- */
+
+const UI = {
+  init() {
+    this.tickClock();
+    setInterval(() => this.tickClock(), 1000);
+    this.updateAll();
+  },
+
+  tickClock() {
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    const ss = String(d.getSeconds()).padStart(2, "0");
+    $("#sb-clock").textContent = `${hh}:${mm}:${ss}`;
+    $("#hud-ts").textContent = `${hh}:${mm}:${ss}`;
+  },
+
+  updateStatusBar() {
+    if (state.gps) {
+      $("#sb-coords").textContent = `${fmtCoord(state.gps.lat)} , ${fmtCoord(state.gps.lng)}`;
+      $("#sb-acc").textContent = Math.round(state.gps.accuracy);
+      $("#hud-readout").textContent = `${fmtCoord(state.gps.lat, 4)}, ${fmtCoord(state.gps.lng, 4)} · ±${Math.round(state.gps.accuracy)}m`;
+    } else {
+      $("#sb-coords").textContent = "--.----- , ---.-----";
+      $("#sb-acc").textContent = "--";
+      $("#hud-readout").textContent = "NO FIX";
+    }
+  },
+
+  updateAll() {
+    this.updateStatusBar();
+    setPill("#pill-count", `${state.entries.length} STONES`, state.entries.length ? "ok" : "");
+    $("#sb-count").textContent = state.entries.length;
+    this.renderTimeline();
+    this.renderDigest();
+    this.renderTagFilter();
+    this.renderIndex();
+    if (state.map) this.renderMap();
+  },
+
+  filteredEntries() {
+    const q = state.filter.q.trim().toLowerCase();
+    const tag = state.filter.tag;
+    return state.entries.filter(e => {
+      if (tag && !(e.tags || []).includes(tag)) return false;
+      if (!q) return true;
+      if (q.startsWith("#")) {
+        return (e.tags || []).some(t => t.includes(q.slice(1)));
+      }
+      const hay = [
+        e.title || "", e.body || "",
+        (e.tags || []).join(" "),
+        (e.backlinks || []).join(" ")
+      ].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+  },
+
+  renderTimeline() {
+    const list = $("#timeline-list");
+    const entries = this.filteredEntries();
+    if (!entries.length) {
+      list.innerHTML = `<div class="entry-empty">${state.entries.length === 0 ? "No stones yet. Drop your first." : "No matches for current filter."}</div>`;
+      return;
+    }
+    list.innerHTML = entries.map(e => this.entryCardHtml(e)).join("");
+    // Wire backlink clicks
+    $$(".backlink", list).forEach(el => {
+      el.addEventListener("click", () => {
+        const target = el.dataset.bl;
+        $("#filter-q").value = target;
+        state.filter.q = target;
+        this.renderTimeline();
+      });
+    });
+    // Wire delete buttons
+    $$(".entry-del", list).forEach(b => {
+      b.addEventListener("click", async () => {
+        if (await confirmModal("Delete this stone?", "This cannot be undone.")) {
+          await deleteEntry(b.dataset.id);
+        }
+      });
+    });
+    // Wire edit buttons
+    $$(".entry-edit", list).forEach(b => {
+      b.addEventListener("click", () => editEntry(b.dataset.id));
+    });
+    // Lazy-load photos
+    $$(".entry-photo[data-pid]", list).forEach(async (img) => {
+      const pid = img.dataset.pid;
+      const rec = await Store.loadPhoto(pid);
+      if (rec) img.src = rec.dataUrl;
+    });
+    // Lazy-resolve place hints (uses Nominatim cache + queue)
+    $$(".place-hint[data-pid]", list).forEach(async (el) => {
+      if (el.textContent.trim()) return;
+      const id = el.dataset.pid;
+      const entry = state.entries.find(e => e.id === id);
+      if (!entry || !entry.location) return;
+      const name = await Geocode.resolve(entry.location.lat, entry.location.lng);
+      if (name) el.textContent = `near ${name}`;
+    });
+  },
+
+  entryCardHtml(e) {
+    const ts = fmtTs(e.timestamp);
+    let placeHint = "";
+    if (e.location) {
+      const cached = Geocode.cached(e.location.lat, e.location.lng);
+      placeHint = cached
+        ? `<span class="place-hint" data-pid="${e.id}">near ${escapeHtml(cached)}</span>`
+        : `<span class="place-hint" data-pid="${e.id}"></span>`;
+    }
+    const geo = e.location
+      ? `<span class="geo">●&nbsp;${fmtCoord(e.location.lat, 4)}, ${fmtCoord(e.location.lng, 4)}</span>`
+      : `<span class="no-geo">○ no fix</span>`;
+    const tagPills = (e.tags || []).map(t => `<span class="tag">#${escapeHtml(t)}</span>`).join(" ");
+    const titleLine = e.title ? `<div class="entry-title">${escapeHtml(e.title)}</div>` : "";
+    const photoLine = e.photo_id
+      ? `<img class="entry-photo" data-pid="${e.photo_id}" alt="">`
+      : "";
+    return `
+      <div class="entry" data-id="${e.id}">
+        <div class="entry-head">
+          <span>${ts}</span>
+          ${geo}
+          ${placeHint}
+          <span class="id">#${e.id.slice(0, 8)}</span>
+          <span class="actions">
+            <button class="entry-edit" data-id="${e.id}">EDIT</button>
+            <button class="entry-del danger" data-id="${e.id}">DELETE</button>
+          </span>
+        </div>
+        ${titleLine}
+        <div class="entry-body">${renderBodyHtml(e.body, state.entries)}</div>
+        ${tagPills && !e.body ? `<div style="margin-top:6px">${tagPills}</div>` : ""}
+        ${photoLine}
+      </div>
+    `;
+  },
+
+  renderDigest() {
+    const list = $("#digest-list");
+    if (!state.entries.length) {
+      list.innerHTML = `<div class="entry-empty">No stones yet. Drop your first.</div>`;
+      return;
+    }
+    // Group by local YYYY-MM-DD
+    const groups = new Map(); // key -> array
+    for (const e of state.entries) {
+      const d = new Date(e.timestamp);
+      const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(e);
+    }
+    // Sort keys desc
+    const keys = Array.from(groups.keys()).sort().reverse();
+    const dayNames = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    const monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    const html = keys.map(k => {
+      const entries = groups.get(k);
+      const d = new Date(k + "T00:00:00");
+      const dateLabel = `${d.getDate()} ${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+      const wd = dayNames[d.getDay()];
+      const geoCount = entries.filter(e => e.location).length;
+      const photoCount = entries.filter(e => e.photo_id).length;
+      const meta = [
+        `${entries.length} stone${entries.length === 1 ? "" : "s"}`,
+        geoCount ? `${geoCount} geo` : null,
+        photoCount ? `${photoCount} photo${photoCount === 1 ? "" : "s"}` : null
+      ].filter(Boolean).join(" · ");
+      const items = entries.map(e => this.digestEntryHtml(e)).join("");
+      return `
+        <div class="digest-day">
+          <div class="digest-day-head">
+            <span class="digest-date">${dateLabel}</span>
+            <span class="digest-weekday">${wd}</span>
+            <span class="digest-meta">${meta}</span>
+          </div>
+          ${items}
+        </div>
+      `;
+    }).join("");
+    list.innerHTML = html;
+    // wire clicks: jump to timeline and scroll to entry
+    $$(".digest-entry", list).forEach(el => {
+      el.addEventListener("click", () => {
+        const id = el.dataset.id;
+        state.filter = { q: "", tag: "" };
+        $("#filter-q").value = "";
+        $("#filter-tag").value = "";
+        UI.renderTimeline();
+        switchView("timeline");
+        setTimeout(() => {
+          const target = document.querySelector(`#view-timeline .entry[data-id="${id}"]`);
+          if (target) {
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+            target.style.borderColor = "var(--amber)";
+            setTimeout(() => { target.style.borderColor = ""; }, 1400);
+          }
+        }, 80);
+      });
+    });
+    // Lazy place hints in digest too
+    $$(".digest-entry .place-hint[data-pid]", list).forEach(async (el) => {
+      if (el.textContent.trim()) return;
+      const id = el.dataset.pid;
+      const entry = state.entries.find(e => e.id === id);
+      if (!entry || !entry.location) return;
+      const name = await Geocode.resolve(entry.location.lat, entry.location.lng);
+      if (name) el.textContent = `near ${name}`;
+    });
+  },
+
+  digestEntryHtml(e) {
+    const d = new Date(e.timestamp);
+    const t = `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    const placeCached = e.location ? Geocode.cached(e.location.lat, e.location.lng) : null;
+    const placeHint = e.location
+      ? `<span class="place-hint" data-pid="${e.id}">${placeCached ? "near " + escapeHtml(placeCached) : ""}</span>`
+      : "";
+    const geo = e.location
+      ? `<span class="geo">●&nbsp;${fmtCoord(e.location.lat, 4)}, ${fmtCoord(e.location.lng, 4)}</span>`
+      : `<span class="no-geo">○ no fix</span>`;
+    const title = e.title
+      ? `<div class="digest-entry-title">${escapeHtml(e.title)}</div>`
+      : "";
+    const snip = bodySnippet(e.body, 180);
+    const snipHtml = snip ? `<div class="digest-entry-snip">${escapeHtml(snip)}</div>` : "";
+    const tagsLine = (e.tags && e.tags.length)
+      ? `<div class="digest-entry-tags">${e.tags.map(x => "#" + escapeHtml(x)).join(" ")}</div>`
+      : "";
+    return `
+      <div class="digest-entry" data-id="${e.id}">
+        <div class="digest-entry-head">
+          <span>${t}</span>
+          ${geo}
+          ${placeHint}
+        </div>
+        ${title}
+        ${snipHtml}
+        ${tagsLine}
+      </div>
+    `;
+  },
+
+  renderTagFilter() {
+    const counts = new Map();
+    for (const e of state.entries) {
+      for (const t of (e.tags || [])) counts.set(t, (counts.get(t) || 0) + 1);
+    }
+    const sel = $("#filter-tag");
+    const cur = sel.value;
+    const opts = ['<option value="">All tags</option>'];
+    Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .forEach(([t, n]) => opts.push(`<option value="${escapeHtml(t)}">#${escapeHtml(t)} (${n})</option>`));
+    sel.innerHTML = opts.join("");
+    if (Array.from(counts.keys()).includes(cur)) sel.value = cur;
+  },
+
+  renderIndex() {
+    // Tags
+    const tagCounts = new Map();
+    for (const e of state.entries)
+      for (const t of (e.tags || []))
+        tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+    const sorted = Array.from(tagCounts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    $("#tag-cloud").innerHTML = sorted.length
+      ? sorted.map(([t, n]) => `<span class="tag-chip" data-tag="${escapeHtml(t)}">#${escapeHtml(t)}<span class="count">${n}</span></span>`).join("")
+      : `<span style="color:var(--amber-deep)">No tags yet.</span>`;
+    $$("#tag-cloud .tag-chip").forEach(c => {
+      c.addEventListener("click", () => {
+        state.filter.tag = c.dataset.tag;
+        $("#filter-tag").value = c.dataset.tag;
+        switchView("timeline");
+        UI.renderTimeline();
+      });
+    });
+
+    // Backlinks: target -> list of sources
+    const bl = new Map();
+    for (const e of state.entries) {
+      for (const t of (e.backlinks || [])) {
+        if (!bl.has(t)) bl.set(t, []);
+        bl.get(t).push(e.title || e.id.slice(0, 8));
+      }
+    }
+    const blArr = Array.from(bl.entries()).sort((a, b) => b[1].length - a[1].length);
+    $("#backlink-list").innerHTML = blArr.length
+      ? blArr.map(([t, srcs]) =>
+          `<div class="backlink-row"><span class="target">[[${escapeHtml(t)}]]</span><span class="sources">${srcs.length} ref${srcs.length===1?"":"s"} · ${srcs.slice(0,3).map(escapeHtml).join(", ")}${srcs.length>3?"…":""}</span></div>`
+        ).join("")
+      : `<div style="color:var(--amber-deep); font-size:11px">No backlinks yet. Reference another stone with [[its-title]].</div>`;
+
+    // Titled
+    const titled = state.entries.filter(e => e.title);
+    $("#titled-list").innerHTML = titled.length
+      ? titled.map(e =>
+          `<div class="backlink-row"><span class="target">${escapeHtml(e.title)}</span><span class="sources">${fmtTs(e.timestamp)}</span></div>`
+        ).join("")
+      : `<div style="color:var(--amber-deep); font-size:11px">No titled stones.</div>`;
+  },
+
+  renderMap() {
+    // Clear old markers
+    for (const m of state.mapMarkers) state.map.removeLayer(m);
+    state.mapMarkers = [];
+
+    const geotagged = state.entries.filter(e => e.location);
+    if (!geotagged.length) {
+      // center on user location or default
+      if (state.gps) state.map.setView([state.gps.lat, state.gps.lng], 13);
+      return;
+    }
+
+    // Cluster within ~30m for visual stacking
+    const clusters = clusterEntries(geotagged, 30);
+    for (const c of clusters) {
+      const icon = L.divIcon({
+        className: "cairn-marker",
+        html: cairnSvg(c.entries.length),
+        iconSize: [32, 36],
+        iconAnchor: [16, 32]
+      });
+      const m = L.marker([c.lat, c.lng], { icon }).addTo(state.map);
+      m.bindPopup(cairnPopupHtml(c.entries));
+      state.mapMarkers.push(m);
+    }
+
+    // Fit bounds
+    const bounds = L.latLngBounds(geotagged.map(e => [e.location.lat, e.location.lng]));
+    state.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+  }
+};
+
+/* Cluster geotagged entries by approximate meters */
+function clusterEntries(entries, radiusM) {
+  const clusters = [];
+  const used = new Set();
+  for (let i = 0; i < entries.length; i++) {
+    if (used.has(i)) continue;
+    const e = entries[i];
+    const c = { lat: e.location.lat, lng: e.location.lng, entries: [e] };
+    used.add(i);
+    for (let j = i + 1; j < entries.length; j++) {
+      if (used.has(j)) continue;
+      const e2 = entries[j];
+      const d = haversine(e.location.lat, e.location.lng, e2.location.lat, e2.location.lng);
+      if (d <= radiusM) {
+        c.entries.push(e2);
+        used.add(j);
+      }
+    }
+    // average position
+    c.lat = c.entries.reduce((s, x) => s + x.location.lat, 0) / c.entries.length;
+    c.lng = c.entries.reduce((s, x) => s + x.location.lng, 0) / c.entries.length;
+    clusters.push(c);
+  }
+  return clusters;
+}
+
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = x => x * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat/2)**2 +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+/* Cairn marker SVG: stacked stones, count-aware */
+function cairnSvg(count) {
+  const stones = Math.min(count, 5);
+  const layers = [];
+  // base stone always
+  const palette = ["#ffb000", "#e09818", "#b07810", "#805808", "#503808"];
+  const positions = [
+    { cx: 16, cy: 30, rx: 11, ry: 4 },   // base
+    { cx: 16, cy: 24, rx: 9,  ry: 3.5 },
+    { cx: 16, cy: 19, rx: 7,  ry: 3 },
+    { cx: 16, cy: 15, rx: 5,  ry: 2.5 },
+    { cx: 16, cy: 12, rx: 3.5, ry: 2 }
+  ];
+  for (let i = 0; i < stones; i++) {
+    const p = positions[i];
+    layers.push(`<ellipse cx="${p.cx}" cy="${p.cy}" rx="${p.rx}" ry="${p.ry}" fill="${palette[i] || palette[palette.length-1]}" stroke="#2a1d0c" stroke-width="0.6"/>`);
+  }
+  const label = count > 5 ? `<text x="16" y="9" text-anchor="middle" fill="#ffcc44" font-family="monospace" font-size="8" font-weight="bold">${count}</text>` : "";
+  return `<svg width="32" height="36" viewBox="0 0 32 36" xmlns="http://www.w3.org/2000/svg">${layers.join("")}${label}</svg>`;
+}
+
+function cairnPopupHtml(entries) {
+  const head = `<div style="font-size:10px; color:var(--amber-dim); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:6px;">${entries.length} stone${entries.length===1?"":"s"}</div>`;
+  const rows = entries.slice(0, 8).map(e => {
+    const t = e.title ? escapeHtml(e.title) : escapeHtml((e.body || "").slice(0, 60));
+    return `<div style="margin-bottom:4px;"><span style="color:var(--amber-dim); font-size:10px;">${fmtTs(e.timestamp)}</span><br>${t || "<em style='color:var(--amber-dim)'>(no text)</em>"}</div>`;
+  }).join("");
+  const more = entries.length > 8 ? `<div style="color:var(--amber-dim); font-size:10px; margin-top:4px;">+ ${entries.length - 8} more</div>` : "";
+  return head + rows + more;
+}
+
+/* ----------------------- Exports ----------------------- */
+
+function download(filename, content, mime="application/octet-stream") {
+  const blob = (content instanceof Blob) ? content : new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 200);
+}
+
+async function exportJSON() {
+  // Inline photos as base64 for portability
+  const entriesWithPhotos = [];
+  for (const e of state.entries) {
+    const copy = { ...e };
+    if (e.photo_id) {
+      const rec = await Store.loadPhoto(e.photo_id);
+      if (rec) copy.photo_data = await blobToDataUrl(rec.blob);
+    }
+    entriesWithPhotos.push(copy);
+  }
+  const data = {
+    "$instrument": PERIPLUS.name,
+    "$series": PERIPLUS.series,
+    "$number": PERIPLUS.number,
+    "$version": PERIPLUS.version,
+    "$schema": PERIPLUS.schema,
+    "$exported": isoNow(),
+    "$count": entriesWithPhotos.length,
+    entries: entriesWithPhotos
+  };
+  download(`periplus-${stamp()}.json`, JSON.stringify(data, null, 2), "application/json");
+  toast("JSON exported", "ok");
+}
+
+function exportGPX() {
+  const geotagged = state.entries.filter(e => e.location).slice().reverse(); // chronological
+  if (!geotagged.length) {
+    toast("No geotagged stones", "err");
+    return;
+  }
+  const wpts = geotagged.map(e => {
+    const name = (e.title || e.body || "stone").replace(/[<>&"']/g, "").slice(0, 80);
+    const desc = (e.body || "").replace(/[<>&]/g, "").slice(0, 400);
+    return `  <wpt lat="${e.location.lat}" lon="${e.location.lng}">
+    <time>${e.timestamp}</time>
+    <name>${escapeXml(name)}</name>
+    <desc>${escapeXml(desc)}</desc>
+    ${e.tags && e.tags.length ? `<type>${escapeXml(e.tags.join(","))}</type>` : ""}
+  </wpt>`;
+  }).join("\n");
+  const trk = `  <trk>
+    <name>Periplus ${stamp()}</name>
+    <trkseg>
+${geotagged.map(e => `      <trkpt lat="${e.location.lat}" lon="${e.location.lng}"><time>${e.timestamp}</time></trkpt>`).join("\n")}
+    </trkseg>
+  </trk>`;
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="PERIPLUS FI-008" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>Periplus Export</name>
+    <time>${isoNow()}</time>
+  </metadata>
+${wpts}
+${trk}
+</gpx>`;
+  download(`periplus-${stamp()}.gpx`, gpx, "application/gpx+xml");
+  toast("GPX exported", "ok");
+}
+
+function escapeXml(s) {
+  return (s || "").replace(/[<>&"']/g, c => ({
+    "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;"
+  }[c]));
+}
+
+function exportMarkdown() {
+  if (!state.entries.length) { toast("No stones", "err"); return; }
+  const chronological = state.entries.slice().reverse();
+  const lines = [`# Periplus Export`, ``, `Exported: ${isoNow()}`, `Stones: ${chronological.length}`, ``, `---`, ``];
+  for (const e of chronological) {
+    const fm = [];
+    fm.push(`id: ${e.id}`);
+    fm.push(`timestamp: ${e.timestamp}`);
+    if (e.title) fm.push(`title: ${e.title}`);
+    if (e.tags && e.tags.length) fm.push(`tags: [${e.tags.join(", ")}]`);
+    if (e.location) {
+      fm.push(`lat: ${e.location.lat}`);
+      fm.push(`lng: ${e.location.lng}`);
+      if (e.location.accuracy) fm.push(`accuracy_m: ${Math.round(e.location.accuracy)}`);
+    }
+    if (e.photo_id) fm.push(`photo: photos/${e.photo_id}.jpg`);
+    lines.push(`## ${e.title || e.id.slice(0, 8)}`);
+    lines.push("");
+    lines.push("```yaml");
+    lines.push(...fm);
+    lines.push("```");
+    lines.push("");
+    if (e.body) {
+      lines.push(e.body);
+      lines.push("");
+    }
+    lines.push("---");
+    lines.push("");
+  }
+  download(`periplus-${stamp()}.md`, lines.join("\n"), "text/markdown");
+  toast("Markdown exported", "ok");
+}
+
+async function exportContactSheet() {
+  if (!state.entries.length) { toast("No stones", "err"); return; }
+  const chronological = state.entries.slice().reverse();
+  const photos = [];
+  for (const e of chronological) {
+    if (e.photo_id) {
+      const rec = await Store.loadPhoto(e.photo_id);
+      if (rec) {
+        photos.push({ entry: e, dataUrl: await blobToDataUrl(rec.blob) });
+      }
+    }
+  }
+  const geotagged = chronological.filter(e => e.location);
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8"><title>Periplus Contact Sheet</title>
+<style>
+  @page { size: letter; margin: 0.5in; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #1a1a1a; line-height: 1.5; max-width: 7.5in; margin: 0 auto; padding: 0.25in; }
+  h1 { font-family: 'Courier New', monospace; letter-spacing: 0.15em; font-size: 18pt; margin: 0 0 4pt; }
+  .meta { font-family: 'Courier New', monospace; font-size: 9pt; color: #555; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 14pt; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8pt; margin: 12pt 0; }
+  .cell { border: 1px solid #aaa; padding: 4pt; font-size: 8pt; font-family: 'Courier New', monospace; page-break-inside: avoid; }
+  .cell img { width: 100%; display: block; margin-bottom: 4pt; }
+  .cell .ts { color: #777; font-size: 7pt; }
+  .cell .ttl { font-weight: bold; margin: 2pt 0; }
+  .note { border-left: 2px solid #888; padding: 4pt 8pt; margin: 8pt 0; page-break-inside: avoid; }
+  .note .head { font-family: 'Courier New', monospace; font-size: 8pt; color: #666; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 3pt; }
+  .note .ttl { font-weight: bold; margin-bottom: 3pt; }
+  .note .tags { font-family: 'Courier New', monospace; font-size: 8pt; color: #888; margin-top: 3pt; }
+  .section { margin-top: 18pt; }
+  .section h2 { font-family: 'Courier New', monospace; font-size: 11pt; letter-spacing: 0.12em; text-transform: uppercase; border-bottom: 1px solid #ccc; padding-bottom: 3pt; }
+  hr { border: none; border-top: 1px solid #ccc; margin: 16pt 0; }
+  @media print { .noprint { display: none; } }
+  .noprint { padding: 8pt 12pt; background: #ffb000; color: #000; font-family: 'Courier New', monospace; font-size: 10pt; margin-bottom: 16pt; }
+</style></head><body>
+<div class="noprint">PERIPLUS Contact Sheet · Use browser Print → Save as PDF</div>
+<h1>Periplus Contact Sheet</h1>
+<div class="meta">${chronological.length} stones · ${photos.length} photographs · ${geotagged.length} geotagged · generated ${new Date().toLocaleString()}</div>
+
+${photos.length ? `
+<div class="section"><h2>Photographs</h2>
+<div class="grid">
+${photos.map(p => `
+  <div class="cell">
+    <img src="${p.dataUrl}" alt="">
+    <div class="ts">${fmtTs(p.entry.timestamp)}</div>
+    ${p.entry.title ? `<div class="ttl">${escapeHtml(p.entry.title)}</div>` : ""}
+    ${p.entry.location ? `<div>${fmtCoord(p.entry.location.lat, 4)}, ${fmtCoord(p.entry.location.lng, 4)}</div>` : ""}
+  </div>
+`).join("")}
+</div></div>` : ""}
+
+<div class="section"><h2>Notes</h2>
+${chronological.map(e => `
+  <div class="note">
+    <div class="head">${fmtTs(e.timestamp)} · ${e.location ? `${fmtCoord(e.location.lat,4)}, ${fmtCoord(e.location.lng,4)}` : "no fix"} · #${e.id.slice(0,8)}</div>
+    ${e.title ? `<div class="ttl">${escapeHtml(e.title)}</div>` : ""}
+    ${e.body ? `<div>${escapeHtml(e.body).replace(/\n/g, "<br>")}</div>` : ""}
+    ${e.tags && e.tags.length ? `<div class="tags">${e.tags.map(t => "#" + escapeHtml(t)).join(" ")}</div>` : ""}
+  </div>
+`).join("")}
+</div>
+
+</body></html>`;
+  const blob = new Blob([html], { type: "text/html" });
+  const url = URL.createObjectURL(blob);
+  const w = window.open(url, "_blank");
+  if (!w) {
+    download(`periplus-sheet-${stamp()}.html`, blob, "text/html");
+    toast("Sheet saved (popup blocked)", "ok");
+  } else {
+    toast("Sheet opened", "ok");
+  }
+}
+
+async function exportToFile() {
+  if (!("showSaveFilePicker" in window)) {
+    toast("File System Access API not supported here", "err");
+    exportJSON();
+    return;
+  }
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: `periplus-${stamp()}.json`,
+      types: [{ description: "Periplus JSON", accept: { "application/json": [".json"] } }]
+    });
+    const w = await handle.createWritable();
+    const entriesWithPhotos = [];
+    for (const e of state.entries) {
+      const copy = { ...e };
+      if (e.photo_id) {
+        const rec = await Store.loadPhoto(e.photo_id);
+        if (rec) copy.photo_data = await blobToDataUrl(rec.blob);
+      }
+      entriesWithPhotos.push(copy);
+    }
+    const data = {
+      "$instrument": PERIPLUS.name,
+      "$series": PERIPLUS.series,
+      "$number": PERIPLUS.number,
+      "$version": PERIPLUS.version,
+      "$schema": PERIPLUS.schema,
+      "$exported": isoNow(),
+      "$count": entriesWithPhotos.length,
+      entries: entriesWithPhotos
+    };
+    await w.write(JSON.stringify(data, null, 2));
+    await w.close();
+    toast("Saved to disk", "ok");
+  } catch (e) {
+    if (e.name !== "AbortError") toast("Save failed: " + e.message, "err");
+  }
+}
+
+async function importJSON(file) {
+  try {
+    const txt = await file.text();
+    const data = JSON.parse(txt);
+    if (data["$instrument"] !== "PERIPLUS") {
+      const ok = await confirmModal("Not a PERIPLUS file?", "The $instrument field doesn't match. Import anyway?");
+      if (!ok) return;
+    }
+    if (!Array.isArray(data.entries)) {
+      toast("Invalid file: no entries array", "err"); return;
+    }
+    const ok = await confirmModal(`Import ${data.entries.length} stones?`, "This replaces the current corpus. Export first if you want to keep it.");
+    if (!ok) return;
+    // wipe current
+    await Store.wipe();
+    // ingest
+    for (const e of data.entries) {
+      const copy = { ...e };
+      if (copy.photo_data) {
+        const blob = await dataUrlToBlob(copy.photo_data);
+        const pid = copy.photo_id || copy.id;
+        await Store.savePhoto(pid, blob);
+        copy.photo_id = pid;
+        delete copy.photo_data;
+      }
+      state.entries.push(copy);
+    }
+    // newest first
+    state.entries.sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
+    await Store.save();
+    UI.updateAll();
+    toast(`Imported ${data.entries.length}`, "ok");
+  } catch (e) {
+    toast("Import failed: " + e.message, "err");
+  }
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+async function dataUrlToBlob(dataUrl) {
+  const r = await fetch(dataUrl);
+  return await r.blob();
+}
+
+function stamp() {
+  const d = new Date();
+  return d.toISOString().slice(0,19).replace(/[:T]/g, "-");
+}
+
+/* ----------------------- Modal ----------------------- */
+
+function confirmModal(title, body) {
+  return new Promise((resolve) => {
+    $("#modal-title").textContent = title;
+    $("#modal-body").innerHTML = `<div style="color:var(--amber-bright); margin-bottom:6px;">${escapeHtml(body)}</div>`;
+    $("#modal-foot").innerHTML = `
+      <button id="m-no">CANCEL</button>
+      <button class="primary" id="m-yes">CONFIRM</button>
+    `;
+    $("#modal").classList.add("open");
+    const close = (v) => {
+      $("#modal").classList.remove("open");
+      resolve(v);
+    };
+    $("#m-no").onclick = () => close(false);
+    $("#m-yes").onclick = () => close(true);
+    $("#modal-x").onclick = () => close(false);
+  });
+}
+
+/* ----------------------- Theme ----------------------- */
+
+const Theme = {
+  current() {
+    return document.documentElement.getAttribute("data-theme") || "dark";
+  },
+  apply(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    localStorage.setItem("periplus.theme", t);
+    const btn = $("#btn-theme");
+    if (btn) {
+      // Show the glyph for the theme you'd switch TO
+      btn.textContent = t === "dark" ? "☼" : "☾";
+      btn.title = t === "dark" ? "Switch to light (folio) theme" : "Switch to dark (instrument) theme";
+    }
+    // Update mobile chrome theme-color
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.setAttribute("content", t === "dark" ? "#0a0806" : "#f2e8d0");
+    // Map needs redraw if visible (tile filter changes)
+    if (state.map) {
+      setTimeout(() => state.map.invalidateSize(), 50);
+    }
+  },
+  toggle() {
+    this.apply(this.current() === "dark" ? "light" : "dark");
+  },
+  loadInitial() {
+    const stored = localStorage.getItem("periplus.theme");
+    if (stored === "light" || stored === "dark") {
+      this.apply(stored);
+    } else {
+      // First visit: respect prefers-color-scheme
+      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      this.apply(prefersLight ? "light" : "dark");
+    }
+  }
+};
+
+/* ----------------------- View switching ----------------------- */
+
+function switchView(name) {
+  $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === name));
+  $$(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
+  if (name === "map") {
+    setTimeout(() => {
+      if (!state.map) initMap();
+      else state.map.invalidateSize();
+      UI.renderMap();
+    }, 60);
+  }
+}
+
+function initMap() {
+  state.map = L.map("map", {
+    zoomControl: true,
+    attributionControl: true
+  }).setView([39.65, -78.76], 11); // Cumberland-ish default
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '© OpenStreetMap contributors'
+  }).addTo(state.map);
+}
+
+/* ----------------------- Wiring ----------------------- */
+
+function wire() {
+  // tabs
+  $$(".tab").forEach(t => {
+    t.addEventListener("click", () => switchView(t.dataset.view));
+  });
+
+  // capture
+  $("#btn-cam").addEventListener("click", () => Cam.toggle());
+  $("#btn-snap").addEventListener("click", () => Cam.snap());
+  $("#btn-clear-photo").addEventListener("click", () => Cam.clearPending());
+  $("#btn-photo-file").addEventListener("click", () => $("#file-photo").click());
+  $("#file-photo").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) Cam.setPendingPhoto(f);
+    e.target.value = "";
+  });
+  $("#btn-gps").addEventListener("click", () => {
+    if (state.gpsWatch != null) Geo.stop(); else Geo.start();
+  });
+  $("#btn-gps-once").addEventListener("click", () => Geo.once());
+  $("#btn-drop").addEventListener("click", () => dropStone());
+  $("#btn-reset").addEventListener("click", () => {
+    $("#in-title").value = "";
+    $("#in-body").value = "";
+    $("#in-tags").value = "";
+    $("#in-coords").value = "";
+    Cam.clearPending();
+  });
+
+  // timeline filter
+  $("#filter-q").addEventListener("input", (e) => {
+    state.filter.q = e.target.value;
+    UI.renderTimeline();
+  });
+  $("#filter-tag").addEventListener("change", (e) => {
+    state.filter.tag = e.target.value;
+    UI.renderTimeline();
+  });
+  $("#btn-clear-filter").addEventListener("click", () => {
+    state.filter = { q: "", tag: "" };
+    $("#filter-q").value = "";
+    $("#filter-tag").value = "";
+    UI.renderTimeline();
+  });
+
+  // export
+  $("#ex-json").addEventListener("click", () => exportJSON());
+  $("#ex-gpx").addEventListener("click", () => exportGPX());
+  $("#ex-md").addEventListener("click", () => exportMarkdown());
+  $("#ex-sheet").addEventListener("click", () => exportContactSheet());
+  $("#ex-fsa").addEventListener("click", () => exportToFile());
+  $("#im-json").addEventListener("click", () => $("#file-import").click());
+  $("#file-import").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) await importJSON(f);
+    e.target.value = "";
+  });
+  $("#btn-wipe").addEventListener("click", async () => {
+    if (await confirmModal("Wipe corpus?", "All stones and photos will be deleted. Cannot be undone.")) {
+      await Store.wipe();
+      UI.updateAll();
+      toast("Corpus wiped");
+    }
+  });
+
+  // theme
+  $("#btn-theme").addEventListener("click", () => Theme.toggle());
+
+  // geocode settings
+  function updateGeocodeBtn() {
+    const on = Geocode.isEnabled();
+    $("#toggle-geocode").textContent = on ? "ON" : "OFF";
+    $("#toggle-geocode").style.color = on ? "var(--ok)" : "var(--amber-dim)";
+  }
+  updateGeocodeBtn();
+  $("#toggle-geocode").addEventListener("click", () => {
+    Geocode.setEnabled(!Geocode.isEnabled());
+    updateGeocodeBtn();
+    toast(Geocode.isEnabled() ? "Geocoding enabled" : "Geocoding disabled");
+    UI.updateAll();
+  });
+  $("#btn-resolve-all").addEventListener("click", async () => {
+    if (!Geocode.isEnabled()) {
+      toast("Enable geocoding first", "err");
+      return;
+    }
+    const todo = state.entries.filter(e => e.location && !Geocode.cached(e.location.lat, e.location.lng)).length;
+    if (!todo) { toast("Nothing to resolve", "ok"); return; }
+    if (!(await confirmModal(`Resolve ${todo} places?`, `This will take about ${Math.ceil(todo * 1.1)}s and make ${todo} calls to Nominatim.`))) return;
+    toast(`Queued ${todo} lookups`, "ok");
+    await Geocode.resolveAll();
+    UI.updateAll();
+    toast("Resolution complete", "ok");
+  });
+  $("#btn-clear-geocache").addEventListener("click", async () => {
+    if (!(await confirmModal("Clear geocode cache?", "Looked-up place names will be forgotten."))) return;
+    await Geocode.clearCache();
+    UI.updateAll();
+    toast("Geocache cleared");
+  });
+
+  // version display
+  $("#sb-ver").textContent = PERIPLUS.version;
+}
+
+/* ----------------------- Init ----------------------- */
+
+(async function init() {
+  Theme.loadInitial();
+  wire();
+  await Store.init();
+  await Geocode.loadCache();
+  UI.init();
+  // Surface a friendly hint if we just loaded with content
+  if (state.entries.length) {
+    toast(`${state.entries.length} stones loaded`, "ok");
+  }
+})();
+</script>
+</body>
+</html>
